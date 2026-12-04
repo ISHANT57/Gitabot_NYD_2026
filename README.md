@@ -1,125 +1,177 @@
-# Hindu Texts Q&A System
+# DharmaBot (Gitabot)
+
+Ask questions about the Bhagavad Gita, Ramayana and Mahabharata in plain language and get answers grounded in passages retrieved from the texts.
+
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![Flask](https://img.shields.io/badge/Flask-3-000000?logo=flask&logoColor=white)
+![FAISS](https://img.shields.io/badge/FAISS-vector%20search-0467DF)
+
+**Live demo:** https://gitabot-hl2n.onrender.com. It runs on Render's free tier, so the first request after a period of inactivity can take a minute while the instance wakes up and downloads the index.
 
 ## Overview
 
-This is a Retrieval-Augmented Generation (RAG) system that provides AI-powered semantic search and question-answering capabilities for Hindu religious texts. The system processes and indexes sacred texts including the Bhagavad Gita, Ramayana, and Mahabharata, allowing users to ask questions in natural language and receive contextually relevant answers with proper citations from the original sources.
+DharmaBot is a retrieval-augmented generation (RAG) web app for Hindu sacred texts. Verse collections, Q&A datasets and character data for the three epics are chunked, embedded with Mistral's `mistral-embed` model, and stored in a FAISS index. For each question the app retrieves the closest passages, drops weak matches, and asks an LLM to answer using only that context. The chat UI shows the matching source passages and their similarity scores next to the answer.
 
-## User Preferences
+## Features
 
-Preferred communication style: Simple, everyday language.
+- Chat interface for natural-language questions about the Bhagavad Gita, Ramayana and Mahabharata
+- Source filter to search all texts or only one epic
+- The top 5 retrieved passages are shown with each answer, with source, chapter/verse and similarity score
+- Lookup by chapter and verse number, answered straight from the metadata store with no LLM call
+- Answer generation tries Groq first, then Gemini, then OpenRouter, so a missing key or a failed call falls through to the next provider
+- Off-topic guard: a keyword check turns away clearly unrelated questions (sports, finance, celebrities and similar topics)
+- Small memory footprint: an 8-bit quantized FAISS index plus on-disk SQLite metadata, sized for a 512 MB instance
+- Command-line client (`backend_chatbot.py`) for single questions, verse lookup, stats and an interactive mode
 
-## System Architecture
+## Tech stack
 
-### Web Framework Architecture
-- **Flask-based web application** with Blueprint organization for modular route management
-- **RESTful API endpoints** for search functionality and verse lookup
+- **Backend:** Python 3.11, Flask, Gunicorn
+- **Retrieval:** FAISS (`IndexScalarQuantizer`, 8-bit, inner product) and SQLite for passage metadata
+- **Embeddings:** Mistral `mistral-embed` (1024-dim)
+- **Answer LLMs:** Groq (`llama-3.3-70b-versatile` by default), Google Gemini (`gemini-2.5-flash` by default), OpenRouter (`mistralai/mixtral-8x7b-instruct`)
+- **Data processing:** pandas
+- **Frontend:** server-rendered HTML with vanilla JavaScript and CSS
+- **Hosting:** Render (`render.yaml`), with the prebuilt index stored in a Hugging Face dataset repo
 
-### RAG (Retrieval-Augmented Generation) Pipeline
-- **Document Processing Layer**: Handles multiple file formats (CSV, TXT, JSON) containing religious texts
-- **Text Chunking Strategy**: Splits documents into 400-token chunks with 100-token overlap for optimal retrieval
-- **Embedding Generation**: Uses Mistral AI's embedding model for semantic understanding
-- **Vector Storage**: Qdrant vector database for efficient similarity search
-- **Answer Generation**: Combines retrieved context with LLM prompting for accurate responses
+## How it works
 
-### Data Processing Architecture
-- **Multi-format ingestion**: Processes CSV files with Q&A pairs, plain text editions, and JSON verse collections
-- **Metadata preservation**: Maintains chapter, verse, and source information for proper citation
-- **Content normalization**: Handles Sanskrit text, translations, explanations, and related questions
-- **Chunking with overlap**: Ensures context preservation across document boundaries
+```mermaid
+flowchart LR
+    Q[User question] --> G{Off-topic<br/>keyword check}
+    G -- rejected --> R[Polite refusal]
+    G -- ok --> E[Embed with<br/>Mistral API]
+    E --> S[FAISS search<br/>top 20]
+    S --> F[Keep score >= 0.65<br/>top 5 passages]
+    F --> L[LLM answer<br/>Groq -> Gemini -> OpenRouter]
+    L --> A[Answer + sources<br/>+ confidence]
+```
 
-### Service Layer Design
-- **RAGService**: Central orchestrator managing the complete question-answering workflow
-- **DocumentProcessor**: Handles file parsing and text preparation for multiple formats
-- **VectorStore**: Abstracts Qdrant operations for document storage and retrieval
-- **APIClient**: Manages external API calls with fallback mechanisms between providers
+1. **Indexing (offline).** `DocumentProcessor` reads the CSV and JSON files listed in `config.py` from `attached_assets/`, splits long text into about 400-token chunks with 100 tokens of overlap, and keeps the source, chapter, verse, Sanskrit, translation and commentary as metadata. Every chunk is embedded through the Mistral API and written to `vector_index.faiss` (vectors) and `metadata.db` (SQLite).
+2. **Publishing the index.** The index files are git-ignored. `upload_index.py` pushes them to a Hugging Face dataset repo, and on deploy `download_index.py` pulls them before Gunicorn starts.
+3. **Serving.** `/api/search` embeds the question with the same Mistral model, searches FAISS (optionally filtered by source), keeps matches scoring at least 0.65, and sends the top 5 to the first answer provider that works. "Confidence" in the response is the average similarity score of those passages, not a measure of answer accuracy.
 
-### Configuration Management
-- **Environment-based configuration** using the Config class for API keys and settings
-- **Flexible model selection** supporting both Mistral AI and OpenRouter as LLM providers
-- **Tunable parameters** for chunk size, similarity thresholds, and retrieval settings
+### API
 
-## External Dependencies
+| Method | Route | Purpose |
+|--------|-------|---------|
+| `GET` | `/` | Chat UI |
+| `POST` | `/api/search` | Body `{"question": "...", "source_filter": "gita" \| "ramayana" \| "mahabharata" \| null}`; returns `answer`, `confidence`, `sources` |
+| `GET` | `/api/verse/<chapter>/<verse>` | Look up a passage by chapter and verse |
+| `GET` | `/api/stats` | Index size and status (also the Render health check) |
+| `POST` | `/api/initialize` | Builds the index from `attached_assets/`; `{"force_reload": true}` rebuilds it |
 
-### AI/ML Services
-- **Mistral AI**: Primary provider for text embeddings and language model inference
-- **OpenRouter**: Fallback service for embeddings and chat completions when Mistral is unavailable
-- Both services provide hosted model access without requiring local model downloads
+## Getting started
 
-### Vector Database
-- **Qdrant**: Vector database for storing document embeddings and performing similarity search
-- Supports both cloud-hosted and self-hosted deployment options
-- Configured for cosine similarity with 1024-dimensional embeddings
+### Prerequisites
 
-### Python Libraries
-- **Flask**: Web framework with Blueprint support and template rendering
-- **Pandas**: Data processing for CSV files containing verses and Q&A pairs
-- **Requests**: HTTP client for external API communication
-- **Qdrant Client**: Python SDK for vector database operations
+- Python 3.11+
+- A Mistral API key (for embeddings) and at least one answer-generation key: Groq, Gemini or OpenRouter
 
-### Development and Deployment
-- **Environment Variables**: Secure management of API keys and configuration
-- **Logging**: Comprehensive logging throughout the application stack
-- **Error Handling**: Graceful fallbacks and user-friendly error messages
-- **WSGI Deployment**: Production-ready setup with ProxyFix middleware
+### Install
 
-## Environment Variables
+```bash
+git clone https://github.com/ISHANT57/Gitabot_NYD_2026.git
+cd Gitabot_NYD_2026
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+cp .env.example .env               # then fill in your keys
+```
 
-Copy `.env.example` to `.env` and fill in:
+### Environment variables
+
+Read from the environment or from `.env` (via `python-dotenv`):
 
 | Variable | Required | Purpose |
 |----------|----------|---------|
-| `MISTRAL_API_KEY` | Yes | Real embeddings (`mistral-embed`). Used both when building the index **and** to embed every query at runtime. |
-| `GEMINI_API_KEY` | Yes | Primary answer generation. |
-| `GEMINI_MODEL` | No | Answer model. Defaults to `gemini-2.5-flash`. |
-| `OPENROUTER_API_KEY` | No | Optional fallback answer generator (Mixtral 8x7B). |
-| `HF_REPO_ID` | Deploy | HuggingFace dataset repo holding the prebuilt index. |
-| `HF_TOKEN` | If private | HuggingFace token; needed only if the index repo is private. |
-| `PORT` | No | Port for the dev server (`main.py`). Defaults to `5000`. |
-| `FLASK_DEBUG` | No | `true` to enable Flask debug mode locally. Defaults to off. |
-| `LOG_LEVEL` | No | Log verbosity. Defaults to `INFO` (use `DEBUG` locally; avoid in prod — DEBUG logs the API key in request URLs). |
-| `SESSION_SECRET` | No | Flask session secret. |
+| `MISTRAL_API_KEY` | Yes | Embeddings (`mistral-embed`), used to build the index **and** to embed every query. If it is missing, the app falls back to hash-based vectors and search results will not be meaningful. |
+| `GROQ_API_KEY` | One of these three | Primary answer generator. |
+| `GEMINI_API_KEY` | One of these three | First fallback answer generator. |
+| `OPENROUTER_API_KEY` | One of these three | Second fallback answer generator (Mixtral 8x7B). |
+| `GROQ_MODEL` | No | Defaults to `llama-3.3-70b-versatile`. |
+| `GEMINI_MODEL` | No | Defaults to `gemini-2.5-flash`. |
+| `HF_REPO_ID` | For download/upload | Hugging Face dataset repo that holds the prebuilt index. |
+| `HF_TOKEN` | If private / for upload | Hugging Face token. Needs write access to run `upload_index.py`. |
+| `PORT` | No | Dev server port. Defaults to `5000`. |
+| `FLASK_DEBUG` | No | `true` enables Flask debug mode. |
+| `LOG_LEVEL` | No | Defaults to `INFO`. Avoid `DEBUG` in production, because it logs request URLs that include the Gemini key. |
+| `SESSION_SECRET` | No | Flask secret key. Set it in production. |
 
-## Local Development
+### Get an index
+
+The app needs `vector_index.faiss` and `metadata.db` in the project root. Pick one option and do it **before** you start the server (starting the app creates an empty `metadata.db`).
+
+**Option A: download the prebuilt index** from Hugging Face:
 
 ```bash
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements.txt   # Windows
-# source .venv/bin/activate && pip install -r requirements.txt   # macOS/Linux
-
-# Build the FAISS index from attached_assets/ (needs MISTRAL_API_KEY):
-python -c "from services.rag_service import RAGService; RAGService().initialize_database(force_reload=True)"
-
-python main.py   # serves on http://localhost:5000  (override with PORT)
+HF_REPO_ID=<owner>/<dataset> python download_index.py
 ```
 
-## The Vector Index
+`download_index.py` reads `HF_REPO_ID` and `HF_TOKEN` from the shell environment, not from `.env`. `render.yaml` points at the dataset the deployment uses.
 
-The index (`vector_index.faiss` + `metadata.db`, ~97 MB total) is **not** committed to git.
-It is stored on a HuggingFace dataset repo and pulled at deploy time.
+**Option B: build it yourself** from `attached_assets/`. This embeds every chunk through the Mistral API, so it takes a while and uses API quota:
 
-- The FAISS index uses **8-bit scalar quantization** (~45 MB) and metadata lives in an
-  on-disk **SQLite** database, so the serving process stays around ~120 MB RAM and fits
-  a 512 MB (free) instance.
-- **Publish** a freshly built index: `python upload_index.py` (needs `HF_TOKEN` with write access).
-- **Download** happens automatically on deploy via `download_index.py`.
+```bash
+python data_loader.py --force           # build, then run one test query
+# or
+python backend_chatbot.py --init --force-reload
+```
 
-> Rebuild + re-upload the index whenever the corpus or embedding model changes,
-> or production will serve a stale index.
+### Run
 
-## Deploying on Render
+```bash
+python main.py                          # http://localhost:5000
+```
 
-The repo includes `render.yaml` (Blueprint). Steps:
+Production-style, as on Render:
 
-1. **New → Web Service** and connect this GitHub repo; Render auto-detects `render.yaml`.
-2. **Instance type: Free (512 MB) works** thanks to the quantized index + SQLite metadata
-   (serving footprint ~120 MB). A paid always-on tier avoids cold-start re-downloads.
-3. Set the secret env vars (marked `sync: false`) in the dashboard:
-   `MISTRAL_API_KEY`, `GEMINI_API_KEY` (and `GEMINI_MODEL=gemini-2.5-flash`).
-   Set `HF_TOKEN` only if the index repo is private.
-4. Deploy. Boot runs `download_index.py` (pulls the index from HuggingFace) then
-   gunicorn. The `/api/stats` health check turns green once the index is loaded.
+```bash
+gunicorn --bind=0.0.0.0:5000 --workers=1 --threads=4 --preload --timeout=300 main:app
+```
 
-Notes:
-- Every query embeds via the Mistral API, so `MISTRAL_API_KEY` must be set in production.
-- Gemini free-tier quotas apply; heavy traffic may hit `429`. Enable billing on the
-  Google project for a reliable public deployment.
+From the command line:
+
+```bash
+python backend_chatbot.py -q "What is dharma?"   # quote the question
+python backend_chatbot.py --verse 2 47
+python backend_chatbot.py --stats
+python backend_chatbot.py -i                     # interactive mode
+```
+
+### Publish a rebuilt index
+
+Whenever the corpus or the embedding model changes, rebuild the index and push it, or production will keep serving the old one:
+
+```bash
+python upload_index.py                  # uses HF_REPO_ID and HF_TOKEN (write access)
+```
+
+### Deploy on Render
+
+`render.yaml` is a Render Blueprint. Connect the repo, then set the secret variables (`MISTRAL_API_KEY`, `GROQ_API_KEY`, and optionally `GEMINI_API_KEY`, `OPENROUTER_API_KEY`, `HF_TOKEN`) in the dashboard. On boot the service runs `download_index.py` and then Gunicorn, and the `/api/stats` health check passes once the index has loaded. Groq and Gemini free-tier quotas apply, so heavy traffic can get `429` responses.
+
+## Project structure
+
+```
+.
+├── app.py                  # Flask app factory, ProxyFix, blueprint registration
+├── main.py                 # Entry point (python main.py / gunicorn main:app)
+├── config.py               # Keys, models, chunking and retrieval settings, data file list
+├── routes/main.py          # UI route and /api/* endpoints
+├── services/
+│   ├── rag_service.py      # Orchestrates indexing, retrieval and answering
+│   ├── document_processor.py  # Parses CSV/JSON/TXT sources into chunks with metadata
+│   ├── faiss_vector_store.py  # Quantized FAISS index + SQLite metadata
+│   └── api_client.py       # Mistral embeddings; Groq/Gemini/OpenRouter answers
+├── utils/text_utils.py     # Text chunking and query normalisation
+├── templates/, static/     # Chat UI
+├── attached_assets/        # Source datasets (Gita, Ramayana, Mahabharata)
+├── backend_chatbot.py      # CLI client
+├── data_loader.py          # Build the index locally
+├── download_index.py       # Pull the prebuilt index from Hugging Face
+├── upload_index.py         # Push the index to Hugging Face
+├── requirements.txt
+└── render.yaml             # Render Blueprint
+```
+
+`services/vector_store.py` (Qdrant) is an earlier backend that the current app no longer uses. FAISS is the only active vector store.
