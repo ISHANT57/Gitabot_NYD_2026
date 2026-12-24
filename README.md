@@ -230,4 +230,4 @@ python upload_index.py                  # uses HF_REPO_ID and HF_TOKEN (write ac
 └── render.yaml             # Render Blueprint
 ```
 
-`services/vector_store.py` (Qdrant) is an earlier backend that the current app no longer uses. FAISS is the only active vector store.
+FAISS is the only vector store. The `QDRANT_*` settings in `config.py` and `.env.example` are left over from an earlier Qdrant backend and are unused.
