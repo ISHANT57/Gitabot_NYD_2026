@@ -1,16 +1,72 @@
+<div align="center">
+
 # DharmaBot (Gitabot)
 
-Ask questions about the Bhagavad Gita, Ramayana and Mahabharata in plain language and get answers grounded in passages retrieved from the texts.
+**Ask questions about the Bhagavad Gita, Ramayana and Mahabharata in plain language and get answers grounded in passages retrieved from the texts.**
 
 ![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-3-000000?logo=flask&logoColor=white)
 ![FAISS](https://img.shields.io/badge/FAISS-vector%20search-0467DF)
+![Mistral](https://img.shields.io/badge/Mistral-embeddings-FA520F)
+![Groq](https://img.shields.io/badge/Groq-answers-F55036)
 
-**Live demo:** https://gitabot-hl2n.onrender.com. It runs on Render's free tier, so the first request after a period of inactivity can take a minute while the instance wakes up and downloads the index.
+[Live demo](https://gitabot-hl2n.onrender.com) ·
+[Screenshots](#screenshots) ·
+[Features](#features) ·
+[How it works](#how-it-works) ·
+[Getting started](#getting-started) ·
+[Project structure](#project-structure)
+
+<img src="docs/screenshots/answer.png" alt="DharmaBot answering a question about duty, with the retrieved Gita verses and similarity scores" width="100%" />
+
+</div>
+
+> **About the screenshots.** They show the real chat UI with **scripted API responses**. The source passages are real verses taken from this repo's own dataset, but the similarity scores, the answer text and the index statistics are sample values, not output from the live retrieval pipeline or an LLM. The live demo sleeps on Render's free tier, so the first request after a pause can take a minute.
 
 ## Overview
 
 DharmaBot is a retrieval-augmented generation (RAG) web app for Hindu sacred texts. Verse collections, Q&A datasets and character data for the three epics are chunked, embedded with Mistral's `mistral-embed` model, and stored in a FAISS index. For each question the app retrieves the closest passages, drops weak matches, and asks an LLM to answer using only that context. The chat UI shows the matching source passages and their similarity scores next to the answer.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/welcome.png"><img src="docs/screenshots/welcome.png" alt="Welcome screen" width="100%" /></a>
+      <br/><b>Welcome</b><br/>
+      Filter by text, look up a verse by chapter and number, or start from a suggested question.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/answer-soul.png"><img src="docs/screenshots/answer-soul.png" alt="An answer with a relevance bar" width="100%" /></a>
+      <br/><b>Answers with a relevance bar</b><br/>
+      Relevance is the average similarity of the retrieved passages. It says how close the sources are to the question, not whether the answer is correct.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/verse-lookup.png"><img src="docs/screenshots/verse-lookup.png" alt="Verse lookup dialog" width="100%" /></a>
+      <br/><b>Verse lookup</b><br/>
+      Ask for a chapter and verse and get the Sanskrit and translation straight from the metadata store, with no LLM call.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/off-topic.png"><img src="docs/screenshots/off-topic.png" alt="Polite refusal of an off-topic question" width="100%" /></a>
+      <br/><b>Off-topic guard</b><br/>
+      A keyword check turns away clearly unrelated questions before any embedding or LLM call is made.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/index-stats.png"><img src="docs/screenshots/index-stats.png" alt="Index statistics drawer" width="100%" /></a>
+      <br/><b>Index status</b><br/>
+      Document and vector counts and the store status, which is also what the health check reads.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/mobile.png"><img src="docs/screenshots/mobile.png" alt="Mobile layout" width="100%" /></a>
+      <br/><b>Mobile</b><br/>
+      The same chat in a collapsible-sidebar layout for phones.
+    </td>
+  </tr>
+</table>
 
 ## Features
 
