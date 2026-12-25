@@ -11,6 +11,7 @@
 ![Groq](https://img.shields.io/badge/Groq-answers-F55036)
 
 [Live demo](https://gitabot-hl2n.onrender.com) ·
+[Screenshots](#screenshots) ·
 [Features](#features) ·
 [How it works](#how-it-works) ·
 [Getting started](#getting-started) ·
@@ -20,11 +21,40 @@
 
 </div>
 
-> **About the screenshot.** It shows the real chat UI with **scripted API responses**. The source passages are real verses taken from this repo's own dataset, but the similarity scores, the answer text and the index statistics are sample values, not output from the live retrieval pipeline or an LLM. The live demo sleeps on Render's free tier, so the first request after a pause can take a minute.
+> **About the screenshots.** They show the real chat UI with **scripted API responses**. The source passages are real verses taken from this repo's own dataset, but the similarity scores, the answer text and the index statistics are sample values, not output from the live retrieval pipeline or an LLM. The live demo sleeps on Render's free tier, so the first request after a pause can take a minute.
 
 ## Overview
 
 DharmaBot is a retrieval-augmented generation (RAG) web app for Hindu sacred texts. Verse collections, Q&A datasets and character data for the three epics are chunked, embedded with Mistral's `mistral-embed` model, and stored in a FAISS index. For each question the app retrieves the closest passages, drops weak matches, and asks an LLM to answer using only that context. The chat UI shows the matching source passages and their similarity scores next to the answer.
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/welcome.png"><img src="docs/screenshots/welcome.png" alt="Welcome screen" width="100%" /></a>
+      <br/><b>Welcome</b><br/>
+      Filter by text, look up a verse by chapter and number, or start from a suggested question.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/verse-lookup.png"><img src="docs/screenshots/verse-lookup.png" alt="Verse lookup dialog" width="100%" /></a>
+      <br/><b>Verse lookup</b><br/>
+      Ask for a chapter and verse and get the Sanskrit and translation straight from the metadata store, with no LLM call.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/off-topic.png"><img src="docs/screenshots/off-topic.png" alt="Polite refusal of an off-topic question" width="100%" /></a>
+      <br/><b>Off-topic guard</b><br/>
+      A keyword check turns away clearly unrelated questions before any embedding or LLM call is made.
+    </td>
+    <td width="50%" valign="top">
+      <a href="docs/screenshots/mobile.png"><img src="docs/screenshots/mobile.png" alt="Mobile layout" width="100%" /></a>
+      <br/><b>Mobile</b><br/>
+      The same chat in a collapsible-sidebar layout for phones.
+    </td>
+  </tr>
+</table>
 
 ## Features
 
