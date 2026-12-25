@@ -10,7 +10,7 @@
 ![Mistral](https://img.shields.io/badge/Mistral-embeddings-FA520F)
 ![Groq](https://img.shields.io/badge/Groq-answers-F55036)
 
-[Live demo](https://gitabot-hl2n.onrender.com) ·
+[Live demo](https://dharmabot-nwv7.onrender.com) ·
 [Screenshots](#screenshots) ·
 [Features](#features) ·
 [How it works](#how-it-works) ·
@@ -219,3 +219,7 @@ python upload_index.py                  # uses HF_REPO_ID and HF_TOKEN (write ac
 ```
 
 FAISS is the only vector store. The `QDRANT_*` settings in `config.py` and `.env.example` are left over from an earlier Qdrant backend and are unused.
+
+## License
+
+The code is released under the [MIT](LICENSE) licence. The scripture texts and Q&A datasets in `attached_assets/` were not written for this project and may carry their own terms, so check their original sources before reusing them.
